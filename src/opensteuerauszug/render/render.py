@@ -307,20 +307,22 @@ _BRAND_OLIVE = colors.HexColor("#4a5d3d")
 def _draw_created_with(canvas, x, y, style):
     """Draw "created with PaperTax" with the PaperTax wordmark in brand colours.
 
-    The localized prefix ("created with"/"erstellt mit"/…) stays in the header
-    style; "Paper" is brand ink, the dot + "Tax" are brand olive (italic), so the
-    wordmark reads the same as the web logo on every page.
+    The localized prefix ("created with"/"erstellt mit"/…) is drawn in the header
+    colour; "Paper" is brand ink, the dot + "Tax" are brand olive (italic), so the
+    wordmark reads the same as the web logo on every page. The fill is reset to
+    black before returning so the page title drawn next is not tinted olive.
     """
     size = style.fontSize
     full = t('created_with')
     brand = "PaperTax"
-    idx = full.rfind(brand)
-    prefix = full[:idx] if idx != -1 else full
     canvas.setFont(style.fontName, size)
-    canvas.setFillColor(getattr(style, 'textColor', colors.black))
-    canvas.drawString(x, y, prefix)
+    canvas.setFillColor(colors.black)
+    idx = full.rfind(brand)
     if idx == -1:
+        canvas.drawString(x, y, full)
         return
+    prefix, suffix = full[:idx], full[idx + len(brand):]
+    canvas.drawString(x, y, prefix)
     bx = x + canvas.stringWidth(prefix, style.fontName, size)
     dot_d = size * 0.13
     gap = size * 0.16
@@ -332,6 +334,12 @@ def _draw_created_with(canvas, x, y, style):
     canvas.circle(bx + paper_w + gap + dot_d / 2, y + size * 0.07, dot_d / 2, fill=1, stroke=0)
     canvas.setFont("Times-Italic", size)
     canvas.drawString(bx + paper_w + gap + dot_d + gap, y, "Tax")
+    tax_w = canvas.stringWidth("Tax", "Times-Italic", size)
+    # Reset to black so the header title (drawn next, font-only) is not olive.
+    canvas.setFillColor(colors.black)
+    if suffix:
+        canvas.setFont(style.fontName, size)
+        canvas.drawString(bx + paper_w + gap + dot_d + gap + tax_w, y, suffix)
 
 
 def draw_page_header(canvas, doc, is_barcode_page: bool = False):

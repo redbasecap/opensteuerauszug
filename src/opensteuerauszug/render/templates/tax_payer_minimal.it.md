@@ -18,7 +18,6 @@ all'importazione in software di dichiarazione fiscale come "PrivateTax" che poss
 
 - Verifica attentamente i dettagli di questo estratto.
 - Puoi importare questo estratto nel tuo software fiscale.
-- Per maggiori informazioni, vedi [docs/user_guide.md](https://github.com/vroonhof/opensteuerauszug/blob/main/docs/user_guide.md).
 
 ### Azioni chiave da intraprendere
 

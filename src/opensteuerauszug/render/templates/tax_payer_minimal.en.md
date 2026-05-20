@@ -19,7 +19,6 @@ be imported into tax preparation software such as "PrivateTax" that can amend th
 
 - Please check the details of this statement carefully.
 - You can import this statement into your tax software.
-- For more information, see [docs/user_guide.md](https://github.com/vroonhof/opensteuerauszug/blob/main/docs/user_guide.md).
 
 ### Key actions to take
 

@@ -18,7 +18,6 @@ Steuersoftware wie "PrivateTax" gedacht, die die Steuerberechnungen ergänzen ka
 
 - Bitte prüfen Sie die Angaben dieses Auszugs sorgfältig.
 - Sie können diesen Auszug in Ihre Steuersoftware importieren.
-- Weitere Informationen finden Sie in [docs/user_guide.md](https://github.com/vroonhof/opensteuerauszug/blob/main/docs/user_guide.md).
 
 ### Wichtige Schritte
 
