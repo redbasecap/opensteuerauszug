@@ -2,8 +2,8 @@
 
 TRANSLATIONS = {
     # === DOCUMENT METADATA ===
-    "created_with": "creato con OpenSteuerauszug",
-    "converted_with": "convertito con OpenSteuerauszug",
+    "created_with": "creato con PaperTax",
+    "converted_with": "convertito con PaperTax",
     "taxstatement": "estratto fiscale",
 
     # === PAGE STRUCTURE ===
@@ -39,7 +39,7 @@ TRANSLATIONS = {
     "description": "Descrizione",
     "currency": "Valuta",
     "exchange_rate": "Corso",
-    "data_from": "Dati del",
+    "data_from": "Creato il",
     "na": "n.d.",
     "column_a": "A",
     "column_b": "B",

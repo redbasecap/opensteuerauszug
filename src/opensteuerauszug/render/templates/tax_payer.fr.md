@@ -14,7 +14,6 @@ Veuillez consulter la section "Informations importantes et actions pour le contr
 
 - Veuillez vérifier attentivement les informations de cet extrait.
 - Vous pouvez importer cet extrait dans votre logiciel fiscal.
-- Pour plus d'informations, voir [docs/user_guide.md](https://github.com/vroonhof/opensteuerauszug/blob/main/docs/user_guide.md).
 
 ### Actions importantes à effectuer
 

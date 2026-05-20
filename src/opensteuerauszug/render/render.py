@@ -418,7 +418,7 @@ def draw_page_footer(canvas, doc):
                 footer_parts.append(uid_text)
 
     if footer_parts:
-        footer_text = ", ".join(footer_parts) + f" {t('converted_with')} (https://github.com/vroonhof/opensteuerauszug)"
+        footer_text = ", ".join(footer_parts) + f" {t('converted_with')}"
         canvas.drawString(doc.leftMargin, footer_y, footer_text)
 
     # Page Number - Standard onPageEnd handlers typically only get current page number
@@ -1380,7 +1380,10 @@ def make_barcode_pages(doc: BarcodeDocTemplate, story: list, tax_statement: TaxS
             colWidths=col_widths,
             spaceBefore=0.5*cm,
             spaceAfter=1*cm,
-            hAlign='RIGHT'  # Align entire table to the right (rotated clockwise)
+            # Left-align so a partial final page (fewer than barcodes_per_page) reads
+            # as a continuation at top-left instead of stranding a lone symbol in the
+            # right corner. Full pages fill the width, so this is a no-op for them.
+            hAlign='LEFT'
         )
         
         # Add styling to table
