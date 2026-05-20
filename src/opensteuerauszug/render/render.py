@@ -278,9 +278,6 @@ def create_client_info_table(tax_statement: TaxStatement, styles, box_width: flo
     if not table_data:
         return None
 
-    # Add an empty row at the end for spacing
-    table_data.append([])
-
     # Create table with single column
     client_table = Table(table_data, colWidths=[box_width / 10 * 3, box_width / 10 * 7])
     
@@ -294,12 +291,48 @@ def create_client_info_table(tax_statement: TaxStatement, styles, box_width: flo
         ('RIGHTPADDING', (0, 0), (-1, -1), 2*mm),  # Reduced from 3mm
         ('TOPPADDING', (0, 0), (-1, -1), 1*mm),   # Reduced from 2mm
         ('BOTTOMPADDING', (0, 0), (-1, -1), 1*mm), # Reduced from 2mm
+        ('BOTTOMPADDING', (0, -1), (-1, -1), 2.5*mm),  # keep the bottom rule clear of the last field
         ('VALIGN', (0, 0), (-1, -1), 'TOP'),
     ]))
     
     return client_table
 
 # --- Header/Footer Drawing Functions (for SimpleDocTemplate) ---
+
+# PaperTax brand colours (mirror the web wordmark: --se-ink / --se-olive).
+_BRAND_INK = colors.HexColor("#1c1917")
+_BRAND_OLIVE = colors.HexColor("#4a5d3d")
+
+
+def _draw_created_with(canvas, x, y, style):
+    """Draw "created with PaperTax" with the PaperTax wordmark in brand colours.
+
+    The localized prefix ("created with"/"erstellt mit"/…) stays in the header
+    style; "Paper" is brand ink, the dot + "Tax" are brand olive (italic), so the
+    wordmark reads the same as the web logo on every page.
+    """
+    size = style.fontSize
+    full = t('created_with')
+    brand = "PaperTax"
+    idx = full.rfind(brand)
+    prefix = full[:idx] if idx != -1 else full
+    canvas.setFont(style.fontName, size)
+    canvas.setFillColor(getattr(style, 'textColor', colors.black))
+    canvas.drawString(x, y, prefix)
+    if idx == -1:
+        return
+    bx = x + canvas.stringWidth(prefix, style.fontName, size)
+    dot_d = size * 0.13
+    gap = size * 0.16
+    canvas.setFillColor(_BRAND_INK)
+    canvas.setFont("Times-Roman", size)
+    canvas.drawString(bx, y, "Paper")
+    paper_w = canvas.stringWidth("Paper", "Times-Roman", size)
+    canvas.setFillColor(_BRAND_OLIVE)
+    canvas.circle(bx + paper_w + gap + dot_d / 2, y + size * 0.07, dot_d / 2, fill=1, stroke=0)
+    canvas.setFont("Times-Italic", size)
+    canvas.drawString(bx + paper_w + gap + dot_d + gap, y, "Tax")
+
 
 def draw_page_header(canvas, doc, is_barcode_page: bool = False):
     """Draws the header content on each page, including both regular content pages and barcode pages."""
@@ -325,10 +358,9 @@ def draw_page_header(canvas, doc, is_barcode_page: bool = False):
             canvas.setFont(institution_style.fontName, institution_style.fontSize)
             canvas.drawString(doc.leftMargin, page_height - 20*mm, institution_name)
 
-        # "erstellt mit" line
+        # "created with PaperTax" line — wordmark drawn in brand colours
         created_with_style = styles['HeaderCreatedWith']
-        canvas.setFont(created_with_style.fontName, created_with_style.fontSize)
-        canvas.drawString(doc.leftMargin, page_height - 26*mm, t('created_with'))
+        _draw_created_with(canvas, doc.leftMargin, page_height - 26*mm, created_with_style)
 
         # Tax statement title aligned with bottom of client info box - now big and bold
         period_end_date = doc.tax_statement.periodTo.strftime("%d.%m.%Y") if doc.tax_statement.periodTo else "31.12"
