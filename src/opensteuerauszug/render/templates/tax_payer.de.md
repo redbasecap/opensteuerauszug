@@ -14,7 +14,6 @@ Bitte beachten Sie den Abschnitt "Wichtige Informationen & Hinweise für den Ste
 
 - Bitte prüfen Sie die Angaben dieses Auszugs sorgfältig.
 - Sie können diesen Auszug in Ihre Steuersoftware importieren.
-- Weitere Informationen finden Sie in [docs/user_guide.md](https://github.com/vroonhof/opensteuerauszug/blob/main/docs/user_guide.md).
 
 ### Wichtige Schritte
 

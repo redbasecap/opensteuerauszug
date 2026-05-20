@@ -18,7 +18,6 @@ exclusivement à l'import dans des logiciels de préparation fiscale tels que "P
 
 - Veuillez vérifier attentivement les informations de cet extrait.
 - Vous pouvez importer cet extrait dans votre logiciel fiscal.
-- Pour plus d'informations, voir [docs/user_guide.md](https://github.com/vroonhof/opensteuerauszug/blob/main/docs/user_guide.md).
 
 ### Actions importantes à effectuer
 
