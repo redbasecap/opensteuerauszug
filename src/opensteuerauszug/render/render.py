@@ -1354,7 +1354,8 @@ def make_barcode_pages(doc: BarcodeDocTemplate, story: list, tax_statement: TaxS
     barcode_images = render_to_barcodes(tax_statement)
     
     # Render on page according to "Beilage zu eCH-0196 V2.2.0 – Barcode Generierung – Technische Wegleitung""
-    # Calculate how many pages we need - guidance spec says 6 barcodes per page
+    # 6 per page is fixed by that guideline (scanner layout, not configurable);
+    # the number of barcodes is data-driven — it grows with the compressed data.
     barcodes_per_page = 6
     barcode_pages = (len(barcode_images) + barcodes_per_page - 1) // barcodes_per_page  # Ceiling division
         
