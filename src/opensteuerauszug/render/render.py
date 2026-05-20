@@ -1421,9 +1421,6 @@ def make_barcode_pages(doc: BarcodeDocTemplate, story: list, tax_statement: TaxS
             colWidths=col_widths,
             spaceBefore=0.5*cm,
             spaceAfter=1*cm,
-            # Left-align so a partial final page (fewer than barcodes_per_page) reads
-            # as a continuation at top-left instead of stranding a lone symbol in the
-            # right corner. Full pages fill the width, so this is a no-op for them.
             hAlign='LEFT'
         )
         
