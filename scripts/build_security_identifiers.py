@@ -96,10 +96,25 @@ def _openfigi_batch_resilient(isins: list[str], api_key: str | None) -> list[dic
     return None
 
 
+# Bloomberg-style exchCodes for US listings. "US" is the all-US composite
+# (preferred); the rest are individual US exchanges/tiers. Anything outside this
+# set is a foreign listing and must be skipped so a US-ISIN cross-listed abroad
+# can't accidentally pick up a foreign ticker.
+_US_EXCH_CODES = frozenset({"US", "UN", "UW", "UQ", "UA", "UR", "UP", "UV", "UF", "UD"})
+
+
 def _pick_us_ticker(rows: list[dict]) -> str | None:
-    """Prefer the US-composite listing; that's the Schwab-facing ticker."""
+    """Pick the Schwab-facing US ticker for an ISIN.
+
+    Prefer the all-US composite (``exchCode == "US"``). If OpenFIGI returned no
+    composite for this ISIN (common for ETFs, ADRs and some equity share-classes),
+    fall back to any single US-exchange row's ticker.
+    """
     for d in rows:
         if d.get("exchCode") == "US" and d.get("ticker"):
+            return d["ticker"]
+    for d in rows:
+        if d.get("exchCode") in _US_EXCH_CODES and d.get("ticker"):
             return d["ticker"]
     return None
 
@@ -164,7 +179,12 @@ def main() -> int:
             else:
                 for isin, result in zip(chunk, resp):
                     ticker = _pick_us_ticker(result.get("data") or [])
-                    if ticker:
+                    # First-claim wins on collisions: a ticker that's already
+                    # mapped came from an earlier run (typically a "US" composite
+                    # pick, the canonical one) — don't silently overwrite it with
+                    # a fallback pick on a second ISIN that resolves to the same
+                    # ticker (e.g. post-corporate-action share-class duplicates).
+                    if ticker and ticker not in rows:
                         rows[ticker] = (isin, isin_valor.get(isin))
             batches_since_flush += 1
             if batches_since_flush >= FLUSH_EVERY_BATCHES:
