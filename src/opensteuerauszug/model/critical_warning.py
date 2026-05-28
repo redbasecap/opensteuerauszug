@@ -18,6 +18,10 @@ class CriticalWarningCategory(str, Enum):
     MISSING_KURSLISTE = "missing_kursliste"
     STOCK_SPLIT_MISMATCH = "stock_split_mismatch"
     UNMAPPED_SYMBOL = "unmapped_symbol"
+    # Schwab CSV row lacked an ISIN/Valor match but carried a USD market value;
+    # the tax value was synthesized as market_value x year-end FX. Provenance
+    # token used in the warning message: "schwab_market_value_fx".
+    MARKET_VALUE_FALLBACK = "market_value_fallback"
     PREVIOUS_YEAR_EXDATE = "previous_year_exdate"
     OTHER = "other"
 

@@ -646,6 +646,45 @@ class CleanupCalculator:
                                 )
                             )
 
+                            # Lever B: when the importer captured a closing-day USD
+                            # market value the downstream MinimalTaxValueCalculator
+                            # will synthesise the tax value as balance x year-end FX
+                            # (USD -> CHF). Flag this on the audit table so the
+                            # user can tell apart "we made up a CHF figure from the
+                            # market value" from "we have no number at all".
+                            period_end_plus_one = (
+                                self.period_to + timedelta(days=1) if self.period_to else None
+                            )
+                            fallback_balance: Optional[Decimal] = None
+                            if period_end_plus_one and security.stock:
+                                for s in security.stock:
+                                    if (
+                                        not s.mutation
+                                        and s.referenceDate == period_end_plus_one
+                                        and s.balance is not None
+                                        and s.balance != Decimal("0")
+                                    ):
+                                        fallback_balance = s.balance
+                                        break
+                            if fallback_balance is not None:
+                                fallback_msg = (
+                                    f"Symbol '{security.symbol}': tax value synthesised "
+                                    f"from broker-reported market value "
+                                    f"({fallback_balance} USD) x year-end FX "
+                                    "(provenance: schwab_market_value_fx). "
+                                    "Add the symbol to security_identifiers.csv for a "
+                                    "Kursliste-priced figure."
+                                )
+                                logger.warning("  Security %s: %s", pos_id, fallback_msg)
+                                statement.critical_warnings.append(
+                                    CriticalWarning(
+                                        category=(CriticalWarningCategory.MARKET_VALUE_FALLBACK),
+                                        message=fallback_msg,
+                                        source="CleanupCalculator",
+                                        identifier=security.symbol,
+                                    )
+                                )
+
                         full_stock_history: List[SecurityStock] = []
                         if security.stock:
                             original_stock_count = len(security.stock)

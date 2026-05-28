@@ -97,12 +97,21 @@ class PositionExtractor:
                     # Would have been nice if Schwab gave us this.
                     # isin=row.get('ISIN')
                 )
+                # Capture the CSV's Mkt Val (USD) so unmapped tickers — for which
+                # the Kursliste lookup will miss — fall back to balance x year-end
+                # FX in MinimalTaxValueCalculator. CleanupCalculator emits a
+                # MARKET_VALUE_FALLBACK warning so the audit table flags it.
+                try:
+                    market_value = Decimal(mkt_val_str) if mkt_val_str else None
+                except InvalidOperation:
+                    market_value = None
                 stock = SecurityStock(
                     referenceDate=ref_date,
                     mutation=False,
                     quotationType='PIECE',
                     quantity=quantity,
                     balanceCurrency='USD',
+                    balance=market_value,
                 )
                 positions.append((pos, stock))
             # else: skip rows that don't match expected security/cash
