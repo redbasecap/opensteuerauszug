@@ -110,6 +110,15 @@ class DegiroAccountSettings(AccountSettingsBase):
     pass
 
 
+class SwissquoteAccountSettings(AccountSettingsBase):
+    """
+    Settings for a single Swissquote account.
+    account_number should be set to your Swissquote account/depot number.
+    """
+
+    pass
+
+
 class CalculateSettings(BaseModel):
     """Settings for the calculation process."""
 
@@ -127,7 +136,11 @@ class CalculateSettings(BaseModel):
 
 # A type union for all possible specific account settings models
 SpecificAccountSettingsUnion = Union[
-    SchwabAccountSettings, IbkrAccountSettings, FidelityAccountSettings, DegiroAccountSettings
+    SchwabAccountSettings,
+    IbkrAccountSettings,
+    FidelityAccountSettings,
+    DegiroAccountSettings,
+    SwissquoteAccountSettings,
 ]
 
 
@@ -139,7 +152,7 @@ class ConcreteAccountSettings(BaseModel):
     or other specific types in the future.
     '''
 
-    kind: Literal["schwab", "ibkr", "fidelity", "degiro"]
+    kind: Literal["schwab", "ibkr", "fidelity", "degiro", "swissquote"]
     settings: SpecificAccountSettingsUnion
 
     # Delegate attribute access to the underlying specific settings model
