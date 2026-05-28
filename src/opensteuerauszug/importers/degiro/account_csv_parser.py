@@ -18,6 +18,11 @@ from enum import Enum, auto
 from typing import Optional
 
 from opensteuerauszug.importers.common.parsing import to_decimal
+from opensteuerauszug.importers.shared import (
+    CORE_TRANSLATIONS,
+    LocalizedClassifier,
+    RowKind,
+)
 
 ACCOUNT_CSV_FIELDNAMES = [
     "Date",
@@ -70,51 +75,50 @@ class DegiroRowKind(Enum):
     UNKNOWN = auto()
 
 
-# Exact-match descriptions → row kind (all supported languages).
-_EXACT_MATCH: dict[str, DegiroRowKind] = {
-    # EN              IT                          FR                          DE
-    "Dividend Tax": DegiroRowKind.DIVIDEND_TAX,
-    "Imposta sui dividendi": DegiroRowKind.DIVIDEND_TAX,
-    "Impôt sur les dividendes": DegiroRowKind.DIVIDEND_TAX,
-    "Dividendensteuer": DegiroRowKind.DIVIDEND_TAX,
-    "Dividend": DegiroRowKind.DIVIDEND,
-    "Dividendo": DegiroRowKind.DIVIDEND,
-    "Dividende": DegiroRowKind.DIVIDEND,
+# Map portable shared RowKind values to the DEGIRO-specific enum.  Kinds
+# that DEGIRO either lumps (BUY/SELL -> BUY_SELL) or names slightly
+# differently (WITHHOLDING -> DIVIDEND_TAX, TRANSFER_IN/OUT ->
+# CASH_SWEEP_IN/OUT) are normalised here.
+_ROWKIND_TO_DEGIRO: dict[RowKind, DegiroRowKind] = {
+    RowKind.DIVIDEND: DegiroRowKind.DIVIDEND,
+    RowKind.WITHHOLDING: DegiroRowKind.DIVIDEND_TAX,
+    RowKind.BUY: DegiroRowKind.BUY_SELL,
+    RowKind.SELL: DegiroRowKind.BUY_SELL,
+    RowKind.DEPOSIT: DegiroRowKind.DEPOSIT,
+    RowKind.TRANSFER_IN: DegiroRowKind.CASH_SWEEP_IN,
+    RowKind.TRANSFER_OUT: DegiroRowKind.CASH_SWEEP_OUT,
+    RowKind.CORPORATE_ACTION: DegiroRowKind.CORPORATE_CASH,
+}
+
+# Shared multilingual classifier for the portable terms (dividends,
+# withholding, buy/sell, deposit, transfer in/out, corporate actions).
+_CORE_CLASSIFIER = LocalizedClassifier(
+    exact=CORE_TRANSLATIONS["exact"],
+    prefix=CORE_TRANSLATIONS["prefix"],
+)
+
+# DEGIRO-specific exact-match descriptions kept here because they either
+# carry a directional split (FX credit vs debit) that the shared
+# classifier deliberately collapses, or are broker-proprietary labels
+# the shared vocabulary has no equivalent for.
+_DEGIRO_EXACT: dict[str, DegiroRowKind] = {
+    # FX_CREDIT
     "FX Credit": DegiroRowKind.FX_CREDIT,
     "Credito FX": DegiroRowKind.FX_CREDIT,
     "Crédit FX": DegiroRowKind.FX_CREDIT,
     "FX-Gutschrift": DegiroRowKind.FX_CREDIT,
+    # FX_DEBIT
     "FX Debit": DegiroRowKind.FX_DEBIT,
     "Prelievo FX": DegiroRowKind.FX_DEBIT,
     "Débit FX": DegiroRowKind.FX_DEBIT,
     "FX-Belastung": DegiroRowKind.FX_DEBIT,
-    "Deposit": DegiroRowKind.DEPOSIT,
-    "Deposito": DegiroRowKind.DEPOSIT,
-    "Dépôt": DegiroRowKind.DEPOSIT,
-    "Einzahlung": DegiroRowKind.DEPOSIT,
+    # DEGIRO_SWEEP
     "Degiro Cash Sweep Transfer": DegiroRowKind.DEGIRO_SWEEP,
 }
 
-# Prefix-match descriptions → row kind (case-sensitive).
-_PREFIX_MATCH: list[tuple[str, DegiroRowKind]] = [
-    # BUY_SELL
-    ("Buy ", DegiroRowKind.BUY_SELL),
-    ("Sell ", DegiroRowKind.BUY_SELL),
-    ("Acquisto ", DegiroRowKind.BUY_SELL),
-    ("Vendita ", DegiroRowKind.BUY_SELL),
-    ("Achat ", DegiroRowKind.BUY_SELL),
-    ("Vente ", DegiroRowKind.BUY_SELL),
-    ("Kauf ", DegiroRowKind.BUY_SELL),
-    ("Verkauf ", DegiroRowKind.BUY_SELL),
-    # CORPORATE_CASH
-    ("Corporate Action Cash Settlement", DegiroRowKind.CORPORATE_CASH),
-    # DELISTING
+# DEGIRO-specific case-sensitive prefixes (DELISTING is broker-shaped).
+_DEGIRO_PREFIX: list[tuple[str, DegiroRowKind]] = [
     ("DELISTING:", DegiroRowKind.DELISTING),
-    # CASH_SWEEP
-    ("Transfer from", DegiroRowKind.CASH_SWEEP_IN),
-    ("Überweisung von", DegiroRowKind.CASH_SWEEP_IN),
-    ("Transfer to", DegiroRowKind.CASH_SWEEP_OUT),
-    ("Überweisung an", DegiroRowKind.CASH_SWEEP_OUT),
 ]
 
 # Prefix-match descriptions → row kind (case-insensitive).
@@ -148,11 +152,20 @@ def classify_row(row: DegiroRow) -> DegiroRowKind:
     """
     desc = row.description
 
-    kind = _EXACT_MATCH.get(desc)
+    # Broker-specific exact terms first (FX credit/debit carry direction
+    # information the shared classifier collapses).
+    kind = _DEGIRO_EXACT.get(desc)
     if kind is not None:
         return kind
 
-    for prefix, kind in _PREFIX_MATCH:
+    # Portable shared vocabulary.
+    shared = _CORE_CLASSIFIER.classify(desc)
+    if shared is not RowKind.UNKNOWN:
+        mapped = _ROWKIND_TO_DEGIRO.get(shared)
+        if mapped is not None:
+            return mapped
+
+    for prefix, kind in _DEGIRO_PREFIX:
         if desc.startswith(prefix):
             return kind
 
