@@ -4,7 +4,6 @@ from typing import Optional, List, Set
 import logging
 
 from opensteuerauszug.core.exchange_rate_provider import ExchangeRateProvider
-from opensteuerauszug.core.kursliste_exchange_rate_provider import KurslisteExchangeRateProvider
 from opensteuerauszug.core.kursliste_manager import KurslisteManager
 from opensteuerauszug.core.flag_override_provider import FlagOverrideProvider
 from opensteuerauszug.model.ech0196 import (
@@ -103,9 +102,13 @@ class KurslisteTaxValueCalculator(MinimalTaxValueCalculator):
             mode.value,
             type(exchange_rate_provider).__name__,
         )
-        self.kursliste_manager: Optional[KurslisteManager] = None
-        if isinstance(exchange_rate_provider, KurslisteExchangeRateProvider):
-            self.kursliste_manager = exchange_rate_provider.kursliste_manager
+        # Accept any provider that exposes a kursliste_manager attribute, so
+        # subclasses (or thin wrappers built around an alternative Kursliste
+        # source) keep working without tripping the hard error raised in
+        # computePayments() when this is None.
+        self.kursliste_manager: Optional[KurslisteManager] = getattr(
+            exchange_rate_provider, "kursliste_manager", None
+        )
         self.flag_override_provider = flag_override_provider
         self.render_language = render_language
         self._current_kursliste_security = None

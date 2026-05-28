@@ -2570,3 +2570,24 @@ def test_kursliste_calculator_fails_on_bond_security(kursliste_manager):
 
     assert "Bonds are not supported" in str(excinfo.value)
     assert "#262" in str(excinfo.value)
+
+
+def test_kursliste_manager_picked_up_from_any_provider_with_attribute():
+    """Any provider exposing kursliste_manager should be honoured, not only KurslisteExchangeRateProvider subclasses."""
+    from opensteuerauszug.core.exchange_rate_provider import ExchangeRateProvider
+
+    sentinel_manager = object()
+
+    class CustomProvider(ExchangeRateProvider):
+        def __init__(self, manager):
+            self.kursliste_manager = manager
+
+        def get_exchange_rate(self, currency, reference_date, path_prefix_for_log=None):
+            return Decimal("1")
+
+    calc = KurslisteTaxValueCalculator(
+        mode=CalculationMode.FILL,
+        exchange_rate_provider=CustomProvider(sentinel_manager),
+    )
+
+    assert calc.kursliste_manager is sentinel_manager
