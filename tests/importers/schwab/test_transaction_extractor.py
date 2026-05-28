@@ -2089,3 +2089,38 @@ class TestSchwabTransactionExtractor:
         assert cash_stocks is not None
         assert len(cash_stocks) == 1
         assert cash_stocks[0].quantity == Decimal("5000")
+
+
+# ---------------------------------------------------------------------------
+# Shared classifier integration
+# ---------------------------------------------------------------------------
+
+
+def test_classify_schwab_action_resolves_known_actions():
+    """Every action in KNOWN_ACTIONS classifies to a non-UNKNOWN RowKind."""
+    from opensteuerauszug.importers.schwab.transaction_extractor import (
+        KNOWN_ACTIONS,
+        classify_schwab_action,
+    )
+    from opensteuerauszug.importers.shared import RowKind
+
+    for action in KNOWN_ACTIONS:
+        assert (
+            classify_schwab_action(action) is not RowKind.UNKNOWN
+        ), f"action {action!r} should be classified"
+
+
+def test_classify_schwab_action_buckets_schwab_specific_terms():
+    """Schwab-specific overrides land in the expected RowKind buckets."""
+    from opensteuerauszug.importers.schwab.transaction_extractor import (
+        classify_schwab_action,
+    )
+    from opensteuerauszug.importers.shared import RowKind
+
+    assert classify_schwab_action("Cash Dividend") is RowKind.DIVIDEND
+    assert classify_schwab_action("Reinvested Dividend") is RowKind.DIVIDEND
+    assert classify_schwab_action("Margin Interest") is RowKind.INTEREST
+    assert classify_schwab_action("ADR Fee") is RowKind.FEE
+    assert classify_schwab_action("NRA Withholding") is RowKind.WITHHOLDING
+    assert classify_schwab_action("Stock Split") is RowKind.CORPORATE_ACTION
+    assert classify_schwab_action("Something completely unknown") is RowKind.UNKNOWN

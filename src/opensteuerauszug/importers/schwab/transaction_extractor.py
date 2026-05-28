@@ -3,63 +3,137 @@ import json
 from typing import List, Optional, Tuple, Any
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
+from opensteuerauszug.importers.shared import (
+    CORE_TRANSLATIONS,
+    LocalizedClassifier,
+    RowKind,
+)
 from opensteuerauszug.model.position import Position, SecurityPosition, CashPosition
 from opensteuerauszug.model.ech0196 import SecurityStock, SecurityPayment
 from opensteuerauszug.render.translations import Language, DEFAULT_LANGUAGE
 
 logger = logging.getLogger(__name__)
 
-# Known actions from formats.md
-KNOWN_ACTIONS = {
-    "Buy",
-    "Cash Dividend",
-    "Cash In Lieu",
-    "Credit Interest",
-    "Deposit",
-    "Dividend",
-    "Journal",
-    "Journaled Shares",
-    "ADR Mgmt Fee",
-    "Adjustment",
-    "Bond Interest",
-    "Cash Merger",
-    "Cash Merger Adj",
-    "Div Adjustment",
-    "Full Redemption",
-    "Full Redemption Adj",
-    "Foreign Tax Paid",
-    "Funds Received",
-    "IRS Withhold Adj",
-    "Long Term Cap Gain",
-    "Misc Cash Entry",
-    "MoneyLink Adj",
-    "MoneyLink Deposit",
-    "MoneyLink Transfer",
-    "NRA Tax Adj",
-    "NRA Withholding",
-    "Non-Qualified Div",
-    "Qualified Dividend",
-    "Reinvest Dividend",
-    "Qual Div Reinvest",
-    "Reinvest Shares",
-    "Sale",
-    "Sell",
-    "Lapse",
-    "Service Fee",
-    "Short Term Cap Gain",
-    "Special Qual Div",
-    "Spin-off",
-    "Stock Plan Activity",
-    "Stock Split",
-    "Visa Purchase",
-    "Wire Funds",
-    "Wire Funds Received",
-    "Wire Sent",
-    "Tax Reversal",
-    "Tax Withholding",
-    "Transfer",
-    "Security Transfer",
-    "Wire Transfer",
+
+# Schwab exports action labels in English (the JSON export is locale-agnostic
+# today), but the classifier is built on top of the shared multilingual core
+# so a future Schwab locale needs only a single per-language tuple addition.
+# Every action documented in formats.md must classify to a non-UNKNOWN kind;
+# ambiguous broker-paperwork entries (Journal, Adjustment, Misc Cash Entry)
+# are bucketed under CORPORATE_ACTION rather than dropped to UNKNOWN so the
+# downstream "known action" gate stays accurate.
+SCHWAB_OVERRIDES: dict[RowKind, dict[str, list[str]]] = {
+    RowKind.DIVIDEND: {
+        "en": [
+            "Cash Dividend",
+            "Qualified Dividend",
+            "Non-Qualified Div",
+            "Special Qual Div",
+            "Reinvest Dividend",
+            "Reinvested Dividend",
+            "Qual Div Reinvest",
+            "Div Adjustment",
+        ],
+    },
+    RowKind.INTEREST: {
+        "en": [
+            "Credit Interest",
+            "Bond Interest",
+            "Margin Interest",
+        ],
+    },
+    RowKind.BUY: {
+        "en": ["Buy", "Reinvest Shares"],
+    },
+    RowKind.SELL: {
+        "en": ["Sale", "Sell"],
+    },
+    RowKind.FEE: {
+        "en": ["ADR Fee", "ADR Mgmt Fee", "Service Fee"],
+    },
+    RowKind.WITHHOLDING: {
+        "en": [
+            "NRA Withholding",
+            "NRA Tax Adj",
+            "IRS Withhold Adj",
+            "Tax Withholding",
+            "Tax Reversal",
+            "Foreign Tax Paid",
+        ],
+    },
+    RowKind.DEPOSIT: {
+        "en": [
+            "MoneyLink Deposit",
+            "Funds Received",
+            "Wire Funds Received",
+        ],
+    },
+    RowKind.WITHDRAWAL: {
+        "en": ["Wire Sent", "Wire Funds", "Visa Purchase"],
+    },
+    RowKind.TRANSFER_OUT: {
+        "en": [
+            "Transfer",
+            "Security Transfer",
+            "Wire Transfer",
+            "MoneyLink Transfer",
+            "Journal",
+            "Journaled Shares",
+        ],
+    },
+    RowKind.CORPORATE_ACTION: {
+        "en": [
+            "Cash Merger",
+            "Cash Merger Adj",
+            "Full Redemption",
+            "Full Redemption Adj",
+            "Spin-off",
+            "Stock Split",
+            "Stock Plan Activity",
+            "Lapse",
+            "Cash In Lieu",
+            "Adjustment",
+            "MoneyLink Adj",
+            "Misc Cash Entry",
+            "Short Term Cap Gain",
+            "Long Term Cap Gain",
+        ],
+    },
+}
+
+
+def _merge_lang_maps(
+    *maps: dict[RowKind, dict[str, list[str]]]
+) -> dict[RowKind, dict[str, list[str]]]:
+    """Concatenate per-language phrase lists from multiple sources."""
+    merged: dict[RowKind, dict[str, list[str]]] = {}
+    for source in maps:
+        for kind, by_lang in source.items():
+            target_by_lang = merged.setdefault(kind, {})
+            for lang, phrases in by_lang.items():
+                target_by_lang.setdefault(lang, []).extend(phrases)
+    return merged
+
+
+_SCHWAB_CLASSIFIER = LocalizedClassifier(
+    exact=_merge_lang_maps(CORE_TRANSLATIONS["exact"], SCHWAB_OVERRIDES),
+    prefix=CORE_TRANSLATIONS["prefix"],
+)
+
+
+def classify_schwab_action(action: str, language: Optional[str] = None) -> RowKind:
+    """Return the shared :class:`RowKind` for a Schwab action label."""
+    return _SCHWAB_CLASSIFIER.classify(action, language)
+
+
+# Backwards-compatible accessor: the set of action labels we recognise is
+# now derived from the classifier vocabulary so adding a new locale or
+# Schwab term in one place updates both the gate and the classifier.
+KNOWN_ACTIONS: set[str] = {
+    phrase
+    for by_lang in {**CORE_TRANSLATIONS["exact"], **SCHWAB_OVERRIDES}.values()
+    for phrases in by_lang.values()
+    for phrase in phrases
 }
 
 
@@ -853,8 +927,8 @@ class TransactionExtractor:
                 and isinstance(pos_object, CashPosition)
             ):  # Cash transfer
                 cash_stock = create_cash_stock(schwab_amount, "Cash Transfer")
-        elif action in KNOWN_ACTIONS:
-            raise InvalidOperation('Unhandled action in _process_single_transaction', action)
+        elif classify_schwab_action(action) is not RowKind.UNKNOWN:
+            raise InvalidOperation("Unhandled action in _process_single_transaction", action)
         elif pos_object.type == "security":
             raise ValueError(f"Unknown action '{action}' for security position: {schwab_tx}")
         elif pos_object.type != "cash":
