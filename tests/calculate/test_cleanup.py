@@ -3343,7 +3343,7 @@ class TestCleanupCalculatorNegativeBalanceWarnings:
         assert "issues/309" in caplog.text
         assert "issues/261" not in caplog.text
 
-    def test_negative_option_balance_raises_with_issue_261(
+    def test_negative_option_balance_warns_but_does_not_raise(
         self, sample_period_from, sample_period_to, caplog
     ):
         closing_balance_date = sample_period_to + timedelta(days=1)
@@ -3367,12 +3367,41 @@ class TestCleanupCalculatorNegativeBalanceWarnings:
             sample_period_from, sample_period_to, "ShortImporter", enable_filtering=False
         )
 
-        with caplog.at_level("WARNING"), pytest.raises(ValueError, match="issues/261"):
+        with caplog.at_level("WARNING"):
             calculator.calculate(statement)
 
         assert "Negative balance" in caplog.text
         assert "issues/261" in caplog.text
         assert "issues/309" not in caplog.text
+
+    def test_negative_derivative_balance_warns_but_does_not_raise(
+        self, sample_period_from, sample_period_to, caplog
+    ):
+        closing_balance_date = sample_period_to + timedelta(days=1)
+        sell = create_security_stock(
+            date(2023, 6, 1), Decimal("-2"), mutation=True, name="Short Future"
+        )
+        closing = create_security_stock(
+            closing_balance_date, Decimal("-2"), mutation=False, name="Closing"
+        )
+        security = Security(
+            positionId=1,
+            country="US",
+            currency="USD",
+            quotationType="PIECE",
+            securityCategory="DEVT",
+            securityName="ShortFuture",
+            stock=[sell, closing],
+        )
+        statement = self._build_statement(security, sample_period_from, sample_period_to)
+        calculator = CleanupCalculator(
+            sample_period_from, sample_period_to, "ShortImporter", enable_filtering=False
+        )
+
+        with caplog.at_level("WARNING"):
+            calculator.calculate(statement)
+
+        assert "Negative balance" in caplog.text
 
     def test_positive_balance_does_not_warn(self, sample_period_from, sample_period_to, caplog):
         closing_balance_date = sample_period_to + timedelta(days=1)

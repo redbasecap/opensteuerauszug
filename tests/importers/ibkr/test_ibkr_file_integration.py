@@ -159,37 +159,59 @@ def test_ibkr_import_from_sample_file(
 SAMPLES_DIR = Path(__file__).resolve().parent.parent.parent / "samples" / "import" / "ibkr"
 
 
-@pytest.mark.skip(reason="Short options (covered calls) not yet supported — tracked in issue #218")
-def test_ibkr_import_minimal_short_options_repro(default_ibkr_settings: List[IbkrAccountSettings]):
-    """Integration test for minimal_short_options_repro_2025.xml containing short option positions.
+def _run_converter_chain(xml_file_path: Path, settings: List[IbkrAccountSettings]) -> TaxStatement:
+    """Run importer → cleanup → minimal tax-value → reconciliation → total.
 
-    Skipped until negative-balance handling for short options is implemented.
+    Mirrors the calc-chain the CLI runs by default. The fixtures here include
+    short option positions, which used to raise in CleanupCalculator.
     """
-    xml_file_path = SAMPLES_DIR / "minimal_short_options_repro_2025.xml"
-    assert xml_file_path.exists(), f"Sample file not found: {xml_file_path}"
+    from opensteuerauszug.calculate.base import CalculationMode
+    from opensteuerauszug.calculate.cleanup import CleanupCalculator
+    from opensteuerauszug.calculate.minimal_tax_value import MinimalTaxValueCalculator
+    from opensteuerauszug.calculate.payment_reconciliation_calculator import (
+        PaymentReconciliationCalculator,
+    )
+    from opensteuerauszug.calculate.total import TotalCalculator
+    from opensteuerauszug.core.exchange_rate_provider import DummyExchangeRateProvider
 
     importer = IbkrImporter(
         period_from=date(2025, 1, 1),
         period_to=date(2025, 12, 31),
-        account_settings_list=default_ibkr_settings,
+        account_settings_list=settings,
     )
-    tax_statement: TaxStatement = importer.import_files([str(xml_file_path)])
-    assert tax_statement is not None
+    statement = importer.import_files([str(xml_file_path)])
+    assert statement is not None
+    statement.canton = statement.canton or "ZH"
+
+    CleanupCalculator(
+        period_from=date(2025, 1, 1),
+        period_to=date(2025, 12, 31),
+        importer_name="ibkr",
+    ).calculate(statement)
+    MinimalTaxValueCalculator(
+        mode=CalculationMode.OVERWRITE,
+        exchange_rate_provider=DummyExchangeRateProvider(),
+    ).calculate(statement)
+    PaymentReconciliationCalculator(tolerance_chf=10.0).calculate(statement)
+    TotalCalculator(mode=CalculationMode.OVERWRITE).calculate(statement)
+    return statement
 
 
-@pytest.mark.skip(reason="Short options (covered calls) not yet supported — tracked in issue #218")
+def test_ibkr_import_minimal_short_options_repro(default_ibkr_settings: List[IbkrAccountSettings]):
+    """End-to-end converter chain on the minimal short-options repro."""
+    xml_file_path = SAMPLES_DIR / "minimal_short_options_repro_2025.xml"
+    assert xml_file_path.exists(), f"Sample file not found: {xml_file_path}"
+    statement = _run_converter_chain(xml_file_path, default_ibkr_settings)
+    assert statement.listOfSecurities is not None
+
+
 def test_ibkr_import_etax_report_anonymised(default_ibkr_settings: List[IbkrAccountSettings]):
-    """Integration test for eTax_report_anonymised_2025.xml containing short option positions.
+    """End-to-end converter chain on the anonymised eTax report.
 
-    Skipped until negative-balance handling for short options is implemented.
+    This export contains short MSTR option positions that, prior to the fix,
+    tripped CleanupCalculator's negative-balance assertion.
     """
     xml_file_path = SAMPLES_DIR / "eTax_report_anonymised_2025.xml"
     assert xml_file_path.exists(), f"Sample file not found: {xml_file_path}"
-
-    importer = IbkrImporter(
-        period_from=date(2025, 1, 1),
-        period_to=date(2025, 12, 31),
-        account_settings_list=default_ibkr_settings,
-    )
-    tax_statement: TaxStatement = importer.import_files([str(xml_file_path)])
-    assert tax_statement is not None
+    statement = _run_converter_chain(xml_file_path, default_ibkr_settings)
+    assert statement.listOfSecurities is not None

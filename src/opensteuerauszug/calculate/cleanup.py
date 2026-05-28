@@ -76,15 +76,18 @@ class CleanupCalculator:
         else:
             logger.info("Initialized without configuration settings.")
 
+    # Short positions are routine in these eCH categories (covered calls,
+    # short futures via DEVT); a warning is logged but does not raise.
+    _SHORTABLE_CATEGORIES = frozenset({"OPTION", "DEVT"})
+
     def _check_negative_balances(self, security: Security, pos_id: str) -> None:
         """Surface negative non-mutation balances on a security.
 
         The post-processing layer is unopinionated and lets short positions
         flow through; this is the single place where we sanity-check them.
-        We log a warning (with a pointer to the relevant tracking issue
-        based on the eCH security category) and then raise so processing
-        stops on data that the downstream calculators can't meaningfully
-        handle.
+        Warn-only for derivative categories (short positions are legitimate);
+        still raise for SHARE/BOND/FUND/etc. where a negative balance points
+        to an upstream data bug.
         """
         negative_balances = [
             s
@@ -106,7 +109,8 @@ class CleanupCalculator:
             f"if you are intentionally holding a short position, see {issue_ref}."
         )
         logger.warning("  Security %s: %s", pos_id, message)
-        raise ValueError(message)
+        if security.securityCategory not in self._SHORTABLE_CATEGORIES:
+            raise ValueError(message)
 
     def _generate_tax_statement_id(self, statement: TaxStatement) -> str:
         """
