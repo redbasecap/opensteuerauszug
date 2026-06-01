@@ -1,44 +1,44 @@
 import logging
-import typer
 import sys
+from datetime import date, datetime
 from enum import Enum
 from pathlib import Path
 from typing import List, Optional, cast
-from datetime import date, datetime
-from pypdf import PdfReader, PdfWriter
 
+import typer
+from pypdf import PdfReader, PdfWriter
+from typer.main import TyperGroup
+
+from .calculate.base import CalculationMode
+from .calculate.cleanup import CleanupCalculator
+from .calculate.fill_in_tax_value_calculator import FillInTaxValueCalculator
+from .calculate.kursliste_tax_value_calculator import KurslisteTaxValueCalculator
+from .calculate.minimal_tax_value import MinimalTaxValueCalculator
+from .calculate.payment_reconciliation_calculator import PaymentReconciliationCalculator
+from .calculate.total import TotalCalculator
+from .calculate.withholding_cap_calculator import WithholdingCapCalculator
+from .config import ConcreteAccountSettings, ConfigManager
 from .config.models import (
-    SchwabAccountSettings,
-    IbkrAccountSettings,
-    FidelityAccountSettings,
     DegiroAccountSettings,
+    FidelityAccountSettings,
+    IbkrAccountSettings,
+    SchwabAccountSettings,
     SwissquoteAccountSettings,
 )
-from .render.translations import DEFAULT_LANGUAGE
-from .core.identifier_loader import SecurityIdentifierMapLoader
-
-from .model.ech0196 import TaxStatement, Client, ClientNumber, Institution
-from .render.render import render_tax_statement
-from .calculate.base import CalculationMode
-from .calculate.total import TotalCalculator
-from .calculate.cleanup import CleanupCalculator
-from .calculate.minimal_tax_value import MinimalTaxValueCalculator
-from .calculate.kursliste_tax_value_calculator import KurslisteTaxValueCalculator
-from .calculate.fill_in_tax_value_calculator import FillInTaxValueCalculator
-from .calculate.payment_reconciliation_calculator import PaymentReconciliationCalculator
-from .calculate.withholding_cap_calculator import WithholdingCapCalculator
-from .util.known_issues import is_known_issue
-from .core.exchange_rate_provider import ExchangeRateProvider
-from .core.kursliste_manager import KurslisteManager
-from .core.kursliste_exchange_rate_provider import KurslisteExchangeRateProvider
-from .config import ConfigManager, ConcreteAccountSettings
 from .config.paths import (
     resolve_config_file,
     resolve_kursliste_dir,
     resolve_security_identifiers_file,
 )
+from .core.exchange_rate_provider import ExchangeRateProvider
+from .core.identifier_loader import SecurityIdentifierMapLoader
+from .core.kursliste_exchange_rate_provider import KurslisteExchangeRateProvider
+from .core.kursliste_manager import KurslisteManager
 from .kursliste.__main__ import app as kursliste_app
-from typer.main import TyperGroup
+from .model.ech0196 import Client, ClientNumber, Institution, TaxStatement
+from .render.render import render_tax_statement
+from .render.translations import DEFAULT_LANGUAGE
+from .util.known_issues import is_known_issue
 
 logger = logging.getLogger(__name__)
 
@@ -326,7 +326,12 @@ def process(
 
     # --- Validation of Importer Type based on experimental flag ---
     if not experimental_importers_enabled:
-        if importer_type not in [ImporterType.SCHWAB, ImporterType.IBKR, ImporterType.NONE]:
+        if importer_type not in [
+            ImporterType.SCHWAB,
+            ImporterType.IBKR,
+            ImporterType.SWISSQUOTE,
+            ImporterType.NONE,
+        ]:
             raise typer.BadParameter(
                 f"Importer '{importer_type.value}' is experimental and requires 'experimental_importers = true' in configuration (general section) to be used."
             )
@@ -655,6 +660,10 @@ def process(
                 print("Degiro import complete.")
 
             elif importer_type == ImporterType.SWISSQUOTE:
+                if not parsed_period_from or not parsed_period_to:
+                    raise typer.BadParameter(
+                        "--period-from and --period-to are required for the Swissquote importer."
+                    )
                 if not input_file.is_file():
                     raise typer.BadParameter(
                         f"Input for Swissquote importer must be a CSV file, but got: {input_file}"

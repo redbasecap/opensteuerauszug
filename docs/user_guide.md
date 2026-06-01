@@ -31,7 +31,8 @@ opensteuerauszug process path/to/broker_export.xml \
 If you prefer not to install the tool, `uv run --with git+https://github.com/vroonhof/opensteuerauszug.git opensteuerauszug ...`
 also works for one-off commands.
 
-You can replace `ibkr` with `schwab`, `fidelity`, or `degiro` depending on your source data.
+You can replace `ibkr` with `schwab`, `swissquote`, `fidelity`, or `degiro`
+depending on your source data.
 The rest of this guide explains each step in detail.
 
 ## Short Primer on Tax data and calculations
@@ -223,6 +224,7 @@ Currently supported brokers and their specific guides:
 
 *   **[Charles Schwab](importer_schwab.md)**: For brokerage and equity award accounts.
 *   **[Interactive Brokers (IBKR)](importer_ibkr.md)**: For brokerage accounts.
+*   **[Swissquote](importer_swissquote.md)**: For Swissquote transaction-history CSV exports.
 *   **[Fidelity Investments](importer_fidelity.md)**: For brokerage accounts.
 *   **[DEGIRO](importer_degiro.md)**: For brokerage accounts. *(experimental)*
 

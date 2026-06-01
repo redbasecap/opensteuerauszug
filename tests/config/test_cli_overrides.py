@@ -173,3 +173,24 @@ account_number = "CH123"
 
         assert result.settings.language == "fr"
         assert result.settings.model_extra == {} or "general" not in result.settings.model_extra
+
+    def test_swissquote_account_settings_load(self, tmp_path):
+        """Test that Swissquote account sections resolve to Swissquote settings."""
+        config_path = self._write_config(
+            tmp_path,
+            """
+[general]
+full_name = "Ada Lovelace"
+canton = "ZH"
+
+[brokers.swissquote.accounts.main]
+account_number = "SQ123"
+""".strip(),
+        )
+        config_manager = ConfigManager(config_file_path=str(config_path))
+
+        result = config_manager.get_account_settings("swissquote", "main")
+
+        assert result.kind == "swissquote"
+        assert result.settings.account_number == "SQ123"
+        assert result.settings.full_name == "Ada Lovelace"

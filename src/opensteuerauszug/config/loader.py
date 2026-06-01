@@ -1,24 +1,26 @@
-import os
 import copy
 import logging
-from typing import Dict, Any, List, Optional
-from decimal import Decimal, InvalidOperation as DecimalInvalidOperation
+import os
+from decimal import Decimal
+from decimal import InvalidOperation as DecimalInvalidOperation
+from typing import Any, Dict, List, Optional
 
 try:
     import tomllib  # Python 3.11+
 except ImportError:
     import tomli as tomllib  # Fallback for Python < 3.11
 
-from .paths import resolve_config_file
 from .models import (
+    CalculateSettings,
+    ConcreteAccountSettings,
+    FidelityAccountSettings,
+    GeneralSettings,
     IbkrAccountSettings,
     SchwabAccountSettings,
-    FidelityAccountSettings,
-    ConcreteAccountSettings,
     SpecificAccountSettingsUnion,
-    CalculateSettings,
-    GeneralSettings,
+    SwissquoteAccountSettings,
 )
+from .paths import resolve_config_file
 
 logger = logging.getLogger(__name__)
 
@@ -247,6 +249,9 @@ class ConfigManager:
         elif broker_name.lower() == "ibkr":
             specific_settings = IbkrAccountSettings(**current_config)
             kind_literal = "ibkr"
+        elif broker_name.lower() == "swissquote":
+            specific_settings = SwissquoteAccountSettings(**current_config)
+            kind_literal = "swissquote"
         # Example for future expansion:
         # elif broker_name.lower() == "ubs":
         #     specific_settings = UBSAccountSettings(**current_config)
@@ -270,9 +275,7 @@ class ConfigManager:
             # However, since ConcreteAccountSettings expects a kind from a Literal set,
             # we must handle unknown brokers more gracefully or restrict them.
             # For now, let's assume "schwab" is the only configured one.
-            raise ValueError(
-                f"Unsupported broker type for specific settings: {broker_name}. Only 'schwab' is currently configured with a specific model."
-            )
+            raise ValueError(f"Unsupported broker type for specific settings: {broker_name}.")
 
         try:
             # Wrap in ConcreteAccountSettings

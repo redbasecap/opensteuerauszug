@@ -32,6 +32,10 @@ full_name = "Test User - Secondary Schwab" # Example of overriding a general set
 # [brokers.schwab.accounts.default_schwab_account.processing_flags]
 # detect_foreign_income = false # Override for this specific account
 
+# Example Swissquote account for the CSV importer
+# [brokers.swissquote.accounts.main]
+# account_number = "1234567"
+
 # Example of another broker (not used by current Schwab importer logic but shows structure)
 # [brokers.another_bank]
 # language = "fr"

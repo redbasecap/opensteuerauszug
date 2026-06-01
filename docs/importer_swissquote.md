@@ -1,34 +1,34 @@
 # Swissquote Importer Guide
 
-This guide explains how to prepare your data from [Swissquote Bank](https://www.swissquote.ch/) for use with OpenSteuerAuszug.
+This guide explains how to prepare Swissquote Bank data for OpenSteuerAuszug.
 
-## Required Input: Transaction CSV Export
+## Required Input
 
-OpenSteuerAuszug processes Swissquote data using the **transaction history CSV export** from the Swissquote web interface.
+The Swissquote importer reads the **German transaction-history CSV export** from
+the Swissquote web interface. It does not parse PDF statements.
 
-### How to Obtain the CSV Export:
+1. Log in at [trade.swissquote.ch](https://trade.swissquote.ch/).
+2. Set the interface language to **Deutsch**.
+3. Open **My Account → Transactions**.
+4. Export a date range covering your **full holding history**, not just the tax
+   year. Start before the first purchase of every security still held or sold in
+   the tax year.
+5. Download the CSV export.
 
-1. **Log in** to your Swissquote account at [trade.swissquote.ch](https://trade.swissquote.ch/).
-2. Go to **"My Account" → "Settings" → "Display Language"** and set the language to **Deutsch**. This is important — the importer expects German column names and transaction type labels.
-3. Navigate to **"My Account" → "Transactions"**.
-4. Set the **date range** to cover your full holding history — not just the tax year. Start from the date you first bought any security you still hold. This ensures correct opening balances are computed for the tax year.
-5. Click **"Export CSV"** to download the file.
-
-### CSV Format
-
-The export uses a **semicolon delimiter** and **Windows-1252 (cp1252) encoding**. The importer handles both tab- and semicolon-separated files automatically.
+The importer accepts tab- or semicolon-separated CSV files encoded as UTF-8 or
+Windows-1252/cp1252.
 
 Expected columns:
 
-```
+```text
 Datum; Auftrag #; Transaktionen; Symbol; Name; ISIN; Anzahl; Stückpreis;
 Kosten; Aufgelaufene Zinsen; Nettobetrag; Währung Nettobetrag;
 Nettobetrag in der Währung des Kontos; Saldo; Währung
 ```
 
-## Configuration (`config.toml`)
+## Configuration
 
-The Swissquote importer requires a `config.toml` with at minimum:
+At minimum, set your personal details:
 
 ```toml
 [general]
@@ -36,93 +36,92 @@ full_name = "Vorname Nachname"
 canton = "ZH"
 ```
 
-Replace `ZH` with your canton abbreviation and set your full name. This information appears on the generated Steuerauszug. The config file is located at:
-
-- **Windows**: `%LOCALAPPDATA%\opensteuerauszug\opensteuerauszug\config.toml`
-- **Linux/macOS**: `~/.config/opensteuerauszug/config.toml`
-
-Copy `config.template.toml` from the repo as a starting point.
-
-Optionally, add a Swissquote account section to set your depot number (inherits `full_name` and `canton` from `[general]`):
+Optionally add the Swissquote account number used for the depot and cash
+account labels:
 
 ```toml
 [brokers.swissquote.accounts.main]
 account_number = "1234567"
 ```
 
-## Running OpenSteuerAuszug
+## Running
 
 ```console
-python -m opensteuerauszug.steuerauszug --importer swissquote <path/to/transactions.csv> --tax-year 2025
+opensteuerauszug process transactions_history.csv \
+  --importer swissquote \
+  --tax-year 2025 \
+  --output Steuerauszug_2025.pdf \
+  --xml-output Steuerauszug_2025.xml
 ```
 
-For example:
+`--tax-year` sets `--period-from` to January 1 and `--period-to` to December 31
+of that year.
 
-```console
-python -m opensteuerauszug.steuerauszug \
-    --importer swissquote transactions_history.csv \
-    --tax-year 2025 \
-    --output Steuerauszug_2025.pdf \
-    --xml-output Steuerauszug_2025.xml
-```
+## Imported Data
 
-## Supported Transaction Types
+The importer currently handles:
 
-The following German transaction labels from the Swissquote export are supported:
-
-| Swissquote label | Type |
+| Swissquote label | Imported as |
 |---|---|
-| Kauf | Buy |
-| Verkauf | Sell |
-| Dividende | Cash dividend |
-| Stockdividende | Stock dividend |
-| Capital Gain | Capital gain distribution |
-| Wertpapierleihe | Securities lending income |
-| Verrechnungssteuer | Swiss withholding tax (35%) |
-| Quellensteuer | Foreign withholding tax |
-| Zinsen auf Einlagen | Credit interest |
-| Zinsen auf Belastungen | Debit interest (margin) |
-| Rückzahlung | Bond / product redemption |
-| Depotgebühren | Custody fee |
-| Berichtigung Börsengeb. | Exchange fee correction |
-| Spesen Steuerauszug | Tax statement fee |
-| Forex-Belastung / Forex-Gutschrift | FX conversion |
-| Fx-Belastung Comp. / Fx-Gutschrift Comp. | FX compound conversion |
-| Auszahlung / Einzahlung | Cash withdrawal / deposit |
-| Twint | TWINT payment |
-| Zahlung | Generic payment |
-| Interne Titelumbuchung | Internal security transfer |
-| Reverse Split | Reverse stock split |
-| Fusion | Merger |
-| Ausgabe von Anrechten | Rights issue |
-| Vorrechtszeichungsangebot | Pre-emptive rights offer |
-| Crypto Deposit | Cryptocurrency deposit |
+| Kauf / Verkauf | Security quantity mutation |
+| Dividende | Security payment |
+| Stockdividende | Security payment |
+| Capital Gain | Security payment |
+| Wertpapierleihe | Securities-lending payment, requires an ISIN |
+| Verrechnungssteuer | Swiss withholding claim, only for CH ISINs |
+| Quellensteuer | Foreign withholding evidence |
+| Zinsen auf Einlagen | Bank-account interest |
+| Zinsen auf Belastungen | Bank-account interest/charge |
+| Rückzahlung | Security quantity reduction, requires a quantity |
+| Depotgebühren | Expense type 22 |
+| Spesen Steuerauszug | Expense type 10 |
+| Forex-Belastung / Forex-Gutschrift | Cash movement, ignored for income |
+| Auszahlung / Einzahlung / Twint / Zahlung | Cash movement, ignored for income |
 
-If an unknown transaction type appears in your export, the importer will log a warning and skip the row. Add the label to `TRANSACTION_TYPE_MAP` in `swissquote_importer.py` to handle it.
+`Währung Nettobetrag` is used for security trades and security payments.
+`Nettobetrag in der Währung des Kontos`, `Saldo`, and `Währung` are used for
+cash balances, cash interest, and expenses.
 
-## Importer Specifics & Known Limitations
+## Safety Rules
 
-- **Single-currency account assumed**: The importer assumes `Währung Nettobetrag` always equals `Währung` (i.e. a CHF account). Multi-currency FX rate handling is not implemented.
+The importer fails fast instead of silently skipping potentially tax-relevant
+rows.
 
-- **Full history export recommended**: To get correct opening balances for the tax year, export your full transaction history back to the first purchase of any security you still hold. If only the tax year is exported, all opening balances will be zero which leads to negative closing balances for positions held before the year started.
+- Unknown `Transaktionen` labels abort the import.
+- Security rows without a valid ISIN abort the import.
+- Internal transfers, reverse splits, mergers, rights issues, and similar
+  position-changing corporate actions abort the import until explicit support is
+  added.
+- A reconstructed negative opening or closing quantity aborts the import. This
+  usually means the CSV export does not contain the full history needed to
+  compute the tax-year opening position.
+- `Verrechnungssteuer` is only treated as Swiss withholding for CH ISINs.
+  `Quellensteuer` and withholding on non-CH ISINs are treated as foreign
+  withholding evidence for later Kursliste/payment reconciliation.
 
-- **Securities lending without ISIN**: `Wertpapierleihe` rows with no ISIN are skipped. Add this income manually in your tax software as interest income.
+## Manual Review
 
-- **Withholding tax**: Swissquote does not emit separate `Verrechnungssteuer` rows for Swiss securities — the dividend is already net. The Kursliste calculator will compute the gross amount and withholding tax claim automatically from the Kursliste data.
+After import, review the generated PDF/XML against your Swissquote statements:
 
-- **Delisted securities**: Securities not found in the Kursliste (e.g. Credit Suisse, Meyer Burger, BTC, ETH) will show `n.v.` tax value. Set these to 0 manually in your tax software.
+- cash balances per currency,
+- all securities and ISINs,
+- opening and closing quantities,
+- dividend and withholding dates/amounts,
+- deductible expenses,
+- warnings about securities missing from the Kursliste.
 
-- **CALIDA split warning**: The Kursliste may warn about a missing stock split mutation for CALIDA N (CH0126639464). This is a known data gap — verify the position manually.
+Crypto deposits are treated as cash movements. Crypto holdings are not imported
+as securities by this importer.
 
 ## Troubleshooting
 
-- **`UnicodeDecodeError`**: The CSV was exported with a language setting other than Deutsch, or saved in a different encoding. Re-export with the display language set to Deutsch.
+- **Unknown transaction type**: open an issue or PR with the exact German label
+  and an anonymized example row.
+- **Negative reconstructed position**: export the full transaction history back
+  to the first purchase of that security.
+- **Missing ISIN**: the row cannot be mapped safely. Add the item manually or
+  provide an anonymized sample so support can be implemented.
+- **Corporate action abort**: review the action manually. A split/merger/rights
+  issue can change quantities and cannot be represented as a generic cash row.
 
-- **All positions show zero or negative balances**: You exported only the current tax year. Re-export the full history going back to your first purchase.
-
-- **Unknown transaction type warning**: A new transaction type appeared in your export. Add it to `TRANSACTION_TYPE_MAP` in `swissquote_importer.py` and open a GitHub issue or PR with the new label.
-
-- **Canton not set error**: Your `config.toml` is missing or has no `canton` field. See the Configuration section above.
-
----
 Return to [User Guide](user_guide.md)

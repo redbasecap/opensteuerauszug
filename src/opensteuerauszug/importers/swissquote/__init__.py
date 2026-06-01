@@ -1,0 +1,1 @@
+"""Swissquote importer package."""
